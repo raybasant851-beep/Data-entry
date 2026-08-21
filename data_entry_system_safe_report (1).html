@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Data Entry System</title>
+<style>
+*{box-sizing:border-box;font-family:Arial,sans-serif}
+body{margin:0;background:#f3f6fa;color:#1f2937}
+button,input,select,textarea{font-size:16px}
+.login{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
+.box,.card{background:#fff;border-radius:14px;box-shadow:0 3px 12px #0001}
+.box{width:100%;max-width:390px;padding:25px}
+h2{text-align:center;color:#155eef}
+label{display:block;font-weight:bold;font-size:13px;margin:12px 0 6px}
+input,select,textarea{width:100%;padding:13px;border:1px solid #d1d5db;border-radius:9px;background:#fff}
+textarea{min-height:80px;resize:none}
+.loginbtn,.save,.report{width:100%;border:0;border-radius:9px;padding:14px;font-weight:bold;color:#fff}
+.loginbtn,.save{background:#155eef}.report{background:#15803d;margin-top:10px}
+#error{color:#dc2626;text-align:center}
+#app{display:none}
+header{background:#155eef;color:#fff;padding:15px;display:flex;justify-content:space-between;align-items:center}
+header b{font-size:18px}
+.logout{border:0;background:#ffffff30;color:#fff;padding:9px 12px;border-radius:7px}
+nav{display:flex;background:#fff;position:sticky;top:0;z-index:5}
+nav button{flex:1;border:0;background:#fff;padding:13px;font-weight:bold}
+nav button.active{color:#155eef;border-bottom:3px solid #155eef}
+main{max-width:650px;margin:auto;padding:15px}
+.page{display:none}.page.active{display:block}
+.card{padding:15px;margin-bottom:12px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.amount,.operator{background:#eef4ff;color:#155eef;font-weight:bold}
+.summaryrow,.oprow{padding:10px 0;border-bottom:1px solid #eee;display:flex;justify-content:space-between;font-size:13px}
+.entry{background:#fff;padding:14px;margin:10px 0;border-radius:10px;box-shadow:0 2px 8px #0001;line-height:1.8;font-size:13px}
+.entry b:first-child{font-size:17px}
+.edit,.delete{border:0;padding:9px 13px;border-radius:7px;font-weight:bold}.edit{background:#dbeafe;color:#155eef}.delete{background:#fee2e2;color:#dc2626;margin-left:6px}
+.uid{letter-spacing:4px;font-weight:bold}
+.small{font-size:12px;color:#6b7280}
+</style>
+</head>
+<body>
+
+<div id="loginPage" class="login">
+  <div class="box">
+    <h2>📋 Data Entry System</h2>
+    <p style="text-align:center;color:#777">Operator / Cashier Login</p>
+    <label>Name</label>
+    <input id="loginName" placeholder="Enter your name" autocomplete="off">
+    <label>Password</label>
+    <input id="loginPassword" type="password" inputmode="numeric" placeholder="Password">
+    <button class="loginbtn" onclick="login()">🔐 LOGIN</button>
+    <p id="error"></p>
+  </div>
+</div>
+
+<div id="app">
+<header>
+  <div><b>📋 Data Entry System</b><br><small>User: <span id="userName"></span></small></div>
+  <button class="logout" onclick="logout()">Logout</button>
+</header>
+
+<nav>
+  <button class="active" onclick="page('dashboard',this)">📊 Dashboard</button>
+  <button onclick="page('entry',this)">➕ Entry</button>
+  <button onclick="page('saved',this)">📋 Saved</button>
+</nav>
+
+<main>
+<section id="dashboard" class="page active">
+  <h2 style="text-align:left">Dashboard</h2>
+  <div class="grid">
+    <div class="card"><b>Total Entries</b><h2 id="total">0</h2></div>
+    <div class="card"><b>Total Amount</b><h2>₹<span id="totalMoney">0</span></h2></div>
+  </div>
+  <div class="card"><h3>Transaction Summary</h3><div id="summary"></div></div>
+  <div class="card"><h3>Operator Summary</h3><div id="operators">No entries yet</div></div>
+  <button id="report" class="report" onclick="downloadReport()">📥 Download CSV Report</button>
+</section>
+
+<section id="entry" class="page">
+  <div class="card">
+    <h2 style="text-align:left">New Entry</h2>
+    <label>Operator</label>
+    <input id="operator" class="operator" readonly>
+    <label>Resident Name *</label>
+    <input id="resident" placeholder="Resident Name">
+    <label>Transaction Type *</label>
+    <select id="type" onchange="amount()">
+      <option value="">Select</option>
+      <option>New Enrollment</option>
+      <option>MBU FREE</option>
+      <option>MBU PAID</option>
+      <option>BIOMETRIC</option>
+      <option>Demographic</option>
+      <option>Aadhar Print</option>
+      <option>Document Update</option>
+    </select>
+    <label>Amount</label>
+    <input id="money" class="amount" value="0" readonly>
+    <label>UID - Last 4 Digits *</label>
+    <input id="uid" class="uid" inputmode="numeric" maxlength="4" placeholder="1234">
+    <label>Remarks</label>
+    <textarea id="remarks" placeholder="Remarks"></textarea>
+    <button class="save" onclick="saveEntry()">💾 SAVE ENTRY</button>
+  </div>
+</section>
+
+<section id="saved" class="page">
+  <h2 style="text-align:left">Saved Entries</h2>
+  <input id="search" placeholder="🔍 Search Resident / UID / Operator..." oninput="showEntries()">
+  <div id="list"></div>
+</section>
+</main>
+</div>
+
+<script>
+let data=JSON.parse(localStorage.getItem("entries")||"[]"),user="",role="";
+
+function login(){
+  const name=document.getElementById("loginName").value.trim();
+  const pass=document.getElementById("loginPassword").value;
+  if(!name){document.getElementById("error").innerText="Name enter karein";return}
+  if(pass!=="1234"){document.getElementById("error").innerText="Password galat hai";return}
+  user=name;role=name.toLowerCase()==="cashier"?"cashier":"operator";
+  document.getElementById("loginPage").style.display="none";
+  document.getElementById("app").style.display="block";
+  document.getElementById("userName").innerText=user;
+  document.getElementById("operator").value=user;
+  document.getElementById("report").style.display=role==="cashier"?"block":"none";
+  updateDashboard();showEntries();
+}
+function logout(){
+  user="";role="";
+  document.getElementById("app").style.display="none";
+  document.getElementById("loginPage").style.display="flex";
+  document.getElementById("loginName").value="";
+  document.getElementById("loginPassword").value="";
+}
+function page(name,btn){
+  document.querySelectorAll(".page").forEach(x=>x.classList.remove("active"));
+  document.getElementById(name).classList.add("active");
+  document.querySelectorAll("nav button").forEach(x=>x.classList.remove("active"));
+  btn.classList.add("active");
+  if(name==="dashboard")updateDashboard();
+  if(name==="saved")showEntries();
+  if(name==="entry")document.getElementById("operator").value=user;
+}
+function amount(){
+  const t=document.getElementById("type").value;
+  const map={"New Enrollment":0,"MBU FREE":0,"MBU PAID":125,"BIOMETRIC":125,"Demographic":75,"Aadhar Print":40,"Document Update":75};
+  document.getElementById("money").value=map[t]??0;
+}
+function saveEntry(){
+  const resident=document.getElementById("resident").value.trim();
+  const type=document.getElementById("type").value;
+  const uid=document.getElementById("uid").value.trim();
+  if(!resident){alert("Resident Name dale");return}
+  if(!type){alert("Transaction Type select karein");return}
+  if(!/^[0-9]{4}$/.test(uid)){alert("UID ke sirf last 4 digits dalein");return}
+  data.push({operator:user,resident,type,amount:Number(document.getElementById("money").value),uid,remarks:document.getElementById("remarks").value,date:new Date().toLocaleString("en-IN")});
+  localStorage.setItem("entries",JSON.stringify(data));
+  alert("Entry Saved Successfully");
+  document.getElementById("resident").value="";
+  document.getElementById("type").value="";
+  document.getElementById("money").value="0";
+  document.getElementById("uid").value="";
+  document.getElementById("remarks").value="";
+  updateDashboard();showEntries();
+}
+function showEntries(){
+  const search=(document.getElementById("search")?.value||"").toLowerCase();
+  let html="";
+  data.forEach((e,i)=>{
+    if(!e.resident.toLowerCase().includes(search)&&!e.uid.includes(search)&&!e.operator.toLowerCase().includes(search)&&!e.type.toLowerCase().includes(search))return;
+    html+=`<div class="entry"><b>${safe(e.resident)}</b><br>Operator: ${safe(e.operator)}<br>Transaction: ${safe(e.type)}<br>Amount: ₹${e.amount}<br>UID Last 4: <b>${safe(e.uid)}</b><br>Remarks: ${safe(e.remarks||"-")}<br><span class="small">${safe(e.date)}</span><br><br><button class="edit" onclick="editEntry(${i})">✏️ Edit</button>${role==="cashier"?`<button class="delete" onclick="deleteEntry(${i})">🗑️ Delete</button>`:""}</div>`;
+  });
+  document.getElementById("list").innerHTML=html||"<div class='card'>No entries found</div>";
+}
+function editEntry(i){
+  const e=data[i];
+  document.getElementById("operator").value=e.operator;
+  document.getElementById("resident").value=e.resident;
+  document.getElementById("type").value=e.type;
+  document.getElementById("money").value=e.amount;
+  document.getElementById("uid").value=e.uid;
+  document.getElementById("remarks").value=e.remarks||"";
+  data.splice(i,1);
+  localStorage.setItem("entries",JSON.stringify(data));
+  page("entry",document.querySelectorAll("nav button")[1]);
+}
+function deleteEntry(i){
+  if(role!=="cashier"){alert("Sirf Cashier delete kar sakta hai");return}
+  if(confirm("Is entry ko delete karna hai?")){data.splice(i,1);localStorage.setItem("entries",JSON.stringify(data));showEntries();updateDashboard()}
+}
+function updateDashboard(){
+  document.getElementById("total").innerText=data.length;
+  document.getElementById("totalMoney").innerText=data.reduce((s,e)=>s+Number(e.amount||0),0);
+  const types=["New Enrollment","MBU FREE","MBU PAID","BIOMETRIC","Demographic","Aadhar Print","Document Update"];
+  document.getElementById("summary").innerHTML=types.map(t=>{
+    const a=data.filter(e=>e.type===t),money=a.reduce((s,e)=>s+Number(e.amount||0),0);
+    return `<div class="summaryrow"><span>${t}</span><b>${a.length} | ₹${money}</b></div>`;
+  }).join("");
+  const ops={};
+  data.forEach(e=>ops[e.operator]=(ops[e.operator]||0)+1);
+  document.getElementById("operators").innerHTML=Object.keys(ops).map(n=>`<div class="oprow"><span>👨‍💻 ${safe(n)}</span><b>${ops[n]} Entries</b></div>`).join("")||"No entries yet";
+}
+
+/* SAFE REPORT: does NOT create an <a download> link, which is what was crashing Acode. */
+async function downloadReport(){
+  if(role!=="cashier"){alert("Only Cashier can download report");return}
+  if(!data.length){alert("No data available");return}
+  let csv="Date,Operator,Resident Name,Transaction Type,Amount,UID Last 4,Remarks\n";
+  data.forEach(e=>{
+    csv+=[e.date,e.operator,e.resident,e.type,e.amount,e.uid,e.remarks].map(v=>`"${String(v??"").replace(/"/g,'""')}"`).join(",")+"\n";
+  });
+  const file=new File(["\ufeff"+csv],"Data_Entry_Report.csv",{type:"text/csv"});
+  if(navigator.share && navigator.canShare && navigator.canShare({files:[file]})){
+    try{
+      await navigator.share({title:"Data Entry Report",text:"CSV Report",files:[file]});
+      return;
+    }catch(err){
+      if(err.name==="AbortError")return;
+    }
+  }
+  const url=URL.createObjectURL(file);
+  const w=window.open(url,"_blank");
+  if(!w){
+    alert("Acode preview mein direct download supported nahi hai. Report ko Chrome/browser mein open karke Save/Share karein.");
+  }else{
+    alert("Report browser mein khul gaya hai. Wahan se Share/Save karein.");
+  }
+  setTimeout(()=>URL.revokeObjectURL(url),60000);
+}
+function safe(v){
+  return String(v??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#039;");
+}
+</script>
+</body>
+</html>
